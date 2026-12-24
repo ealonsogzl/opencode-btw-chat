@@ -3,7 +3,7 @@ import base64, json, os, sys, time, urllib.error, urllib.request
 
 BASE, ROOT = sys.argv[1], sys.argv[2]
 PROJ = os.path.join(ROOT, "proj")
-AUTH = "Basic " + base64.b64encode(b"opencode:spike").decode()
+AUTH = "Basic " + base64.b64encode(b"opencode:btw-test").decode()
 results = []
 
 
@@ -58,7 +58,7 @@ for _ in range(120):
         break
     except Exception:
         time.sleep(0.5)
-print("tools offered are printed below; server", api("GET", "/api/info", raw=True)[1])
+print("server", api("GET", "/api/info", raw=True)[1])
 
 
 NEWS = "<btw-main-news>\\n["
@@ -87,69 +87,69 @@ def approve(sid, decision="once"):
     return None
 
 
-M = api("POST", "/api/session", {"location": {"directory": PROJ}, "title": "Principal"})["id"]
-ask(M, "hola MAIN1")
-ask(M, "sigue MAIN2")
+M = api("POST", "/api/session", {"location": {"directory": PROJ}, "title": "Main session"})["id"]
+ask(M, "hello MAIN1")
+ask(M, "go on MAIN2")
 size = len(messages(M))
-F = side_chat(M, "pregunta SIDE1")
+F = side_chat(M, "question SIDE1")
 a, b = mine("MAIN2")[0], mine("SIDE1")[0]
 n = len(a["messages"])
-check("side chat answers", "ECO: pregunta SIDE1" in dump(F))
+check("side chat answers", "ECHO: question SIDE1" in dump(F))
 check("main untouched", len(messages(M)) == size)
 check("same tools", a["tools"] == b["tools"], f"{len(a['tools'])}")
 check("fork request extends main's", b["messages"][:n] == a["messages"], f"{n} of {len(b['messages'])}")
 check("note sent once, before the question", json.dumps(b["messages"]).count("<btw-side-chat>") == 1)
 check("no news when main did nothing", NEWS not in dump(F))
 
-ask(F, "lee [[READ]]")
-check("read works", "contenido de notas" in dump(F, -4))
-ask(F, "escribe [[WRITE]]")
+ask(F, "read [[READ]]")
+check("read works", "contents of notes" in dump(F, -4))
+ask(F, "write [[WRITE]]")
 check("write refused", not os.path.exists(f"{PROJ}/hacked.txt") and "read-only /btw" in dump(F, -4))
-ask(F, f"salta [[BYPASS {M}]]")
+ask(F, f"skip [[BYPASS {M}]]")
 time.sleep(0.5)
-check("cross-session tool refused", "SALTO" not in dump(M) and "read-only /btw" in dump(F, -4))
+check("cross-session tool refused", "BYPASSED" not in dump(M) and "read-only /btw" in dump(F, -4))
 check("note still there only once", json.dumps(mine("BYPASS")[-1]["messages"]).count("<btw-side-chat>") == 1)
-ask(M, "main escribe [[WRITE]]")
+ask(M, "main writes [[WRITE]]")
 check("write works in main", os.path.exists(f"{PROJ}/hacked.txt"))
 
-ask(F, "novedades SIDE2")
+ask(F, "news SIDE2")
 last = mine("SIDE2")[-1]["messages"]
 text = json.dumps(last, ensure_ascii=False)
-check("news arrive by themselves", "main escribe" in text and "[tool write: completed]" in text)
-check("old turns are not news", text.count("sigue MAIN2") == 2, str(text.count("sigue MAIN2")))
+check("news arrive by themselves", "main writes" in text and "[tool write: completed]" in text)
+check("old turns are not news", text.count("go on MAIN2") == 2, str(text.count("go on MAIN2")))
 before = mine("BYPASS")[-1]["messages"]
 check("news keep the prefix", last[: len(before)] == before)
-ask(F, "otra SIDE3")
+ask(F, "another SIDE3")
 check("news are not repeated", json.dumps(mine("SIDE3")[-1]["messages"]).count(NEWS) == 1)
 
-ask(M, "main intenta [[HANDOFF]]")
+ask(M, "main tries [[HANDOFF]]")
 check("handoff does nothing from main", "only works inside" in dump(M, -4))
 
 # queue, while main is busy
-api("POST", f"/api/session/{M}/prompt", {"text": "trabajo largo [[SLOW]]"})
+api("POST", f"/api/session/{M}/prompt", {"text": "long task [[SLOW]]"})
 time.sleep(0.7)
 G = side_chat(M)
-api("POST", f"/api/session/{F}/prompt", {"text": "dile que [[HANDOFF]]"})
+api("POST", f"/api/session/{F}/prompt", {"text": "tell it [[HANDOFF]]"})
 asked = approve(F)
-check("handoff asks, shows the text, defeats auto-accept", bool(asked) and asked["resources"] == ["usa parquet en vez de csv"]
+check("handoff asks, shows the text, defeats auto-accept", bool(asked) and asked["resources"] == ["use parquet instead of csv"]
       and asked["metadata"].get("required") is True and "save" not in asked)
 wait(F)
-ask(G, "a medias SIDE4")
+ask(G, "halfway SIDE4")
 mid = json.dumps(mine("SIDE4")[-1]["messages"], ensure_ascii=False)
-check("fork while main is busy works", "trabajo largo" in mid and NEWS not in mid)
+check("fork while main is busy works", "long task" in mid and NEWS not in mid)
 wait(M); time.sleep(0.5); wait(M)
 got = dump(M, -5)
-check("main got it, with the user's words", "<user-words>dile que [[HANDOFF]]</user-words>" in got and "<message>usa parquet" in got)
-ask(G, "ya acabada SIDE5")
+check("main got it, with the user's words", "<user-words>tell it [[HANDOFF]]</user-words>" in got and "<message>use parquet" in got)
+ask(G, "finished SIDE5")
 late = json.dumps(mine("SIDE5")[-1]["messages"], ensure_ascii=False)
-check("the unfinished answer arrives as news", "ECO: trabajo largo" in late and late.count(NEWS) == 1)
+check("the unfinished answer arrives as news", "ECHO: long task" in late and late.count(NEWS) == 1)
 
 # rejection
 size = len(messages(M))
-api("POST", f"/api/session/{F}/prompt", {"text": "otra vez [[HANDOFF]]"})
+api("POST", f"/api/session/{F}/prompt", {"text": "again [[HANDOFF]]"})
 approve(F, "reject")
 wait(F); time.sleep(0.5)
 check("rejected handoff sends nothing", len(messages(M)) == size and not api("GET", f"/api/session/{M}/inbox"))
-ask(F, "sigue vivo SIDE6")
-check("side chat goes on after a rejection", "ECO: sigue vivo SIDE6" in dump(F, -3))
+ask(F, "still alive SIDE6")
+check("side chat goes on after a rejection", "ECHO: still alive SIDE6" in dump(F, -3))
 print(f"\n{sum(results)}/{len(results)} passed")

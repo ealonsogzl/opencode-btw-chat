@@ -1,53 +1,101 @@
-# opencode-btw-chat
+# BTW Chat for OpenCode
 
-Convierte el `/btw` de OpenCode Desktop, que responde una sola pregunta, en un **chat lateral** que conoce la sesión y puede pasarle mensajes a la principal.
+[![Version](https://img.shields.io/badge/version-1.0.0-blue)](CHANGELOG.md)
+[![OpenCode Desktop](https://img.shields.io/badge/OpenCode%20Desktop-2.6.7-black)](https://opencode.ai)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-- `/btw ¿por qué usas CSV aquí?` abre un chat en el panel derecho. La principal sigue trabajando y no lo ve.
-- El chat puede leer archivos y buscar, pero no editar, ejecutar comandos ni lanzar subagentes.
-- «Dile que use Parquet» prepara un mensaje para la principal. Solo se envía si lo apruebas.
-- Si la principal avanza, el chat recibe las novedades con la siguiente pregunta.
-- Los chats cerrados se reabren desde «Chats laterales», en el panel derecho sin pestañas.
+Turns OpenCode Desktop's one-shot `/btw` into a **side chat** that knows your session, answers follow-ups, and can hand messages to the main agent once you approve them.
 
-## Instalar
+![A side chat open beside the main session, asking to approve a message](docs/screenshot.png)
 
-Solo Linux, OpenCode Desktop estable. Probado con la **2.6.7**.
+<sub>Sample conversation with scripted replies.</sub>
+
+## Features
+
+- **Ask without interrupting.** `/btw Why CSV here?` opens a chat in the side panel. The main agent keeps working and does not see the conversation.
+- **Follow up.** Keep asking in the same chat. Answers stream in, and you can stop them.
+- **Hand work over.** Say "tell it to use Parquet" and the chat drafts a message for the main agent. You see the exact text, and nothing is sent until you approve it.
+- **Stay current.** If the main session moves on, the chat gets the news with your next question.
+- **Read-only.** The chat can read files and search. Edits, shell commands and subagents are refused.
+- **Pick up later.** Chats survive a restart, and closed ones can be reopened.
+
+The interface is available in English and Spanish and follows OpenCode's language.
+
+## Requirements
+
+- Linux
+- OpenCode Desktop, stable channel. Tested with **2.6.7**; versions before 2.6 use a different plugin format and are not supported.
+
+## Installation
 
 ```bash
-./install.sh            # instalar o actualizar
-./install.sh --remove   # volver al /btw original
+git clone https://github.com/ealonsogzl/opencode-btw-chat.git
+cd opencode-btw-chat
+./install.sh
 ```
 
-Después reinicia OpenCode y acepta el aviso de «BTW (chat)». El plugin pide `server-write` para crear el chat y enviar los mensajes.
+Restart OpenCode and accept the **BTW Chat** prompt. OpenCode asks again whenever the plugin's files change.
 
-## Cómo funciona
+To update, run `git pull && ./install.sh`. To bring back the built-in `/btw`, run `./install.sh --remove`.
 
-| Parte | Carpeta | Qué hace |
-|---|---|---|
-| Interfaz | `gui/btw` | Sustituye al `/btw` integrado: crea un fork archivado de la sesión, lo marca con `metadata.btw.main` y dibuja el chat |
-| Servidor | `server` | A partir de esa marca, rechaza las herramientas que escriben, añade las novedades y ofrece `btw_handoff` |
+## Usage
 
-Las herramientas se rechazan al ejecutarse en lugar de ocultarse, para que el fork conserve la misma lista que la principal y reutilice su caché.
+| To | Do this |
+|---|---|
+| Open a chat with a question | `/btw <question>` in a session that already has messages |
+| Open an empty chat | `/btw` |
+| Send, or add a line | `Enter`, or `Shift+Enter` |
+| Message the main agent | Ask the chat to tell it something, then choose **Send to main** |
+| Correct work in progress | Say that it is urgent, so the message arrives at the agent's next step instead of when it finishes |
+| Reopen a closed chat | Open the side panel with no tabs and pick it under **Side chats** |
 
-## Límites
+## How it works
 
-- No admite adjuntos ni cambiar de modelo: usa el de la principal.
-- La conversación principal no muestra un aviso visible cuando llega un mensaje del chat.
-- Usa funciones experimentales de OpenCode, así que una actualización puede romperlo.
-- Si se integra [anomalyco/opencode#69799](https://github.com/anomalyco/opencode/pull/69799), este plugin dejará de hacer falta.
+The plugin has two halves that OpenCode loads separately:
 
-## Pruebas
+| Half | Source | Installed to | Role |
+|---|---|---|---|
+| Desktop | [`gui/btw`](gui/btw) | `~/.config/rune-opencode.stable/plugins-override/btw` | Replaces the built-in `/btw`, forks the session and draws the chat |
+| Server | [`server`](server) | `~/.config/opencode/plugins/btw-chat` | Enforces read-only access, delivers news and provides `btw_handoff` |
 
-Usan un servidor aislado y un modelo simulado; no tocan tus sesiones.
+Each chat is an archived fork of the session, marked with `metadata.btw.main`. The server half acts only on sessions with that mark.
+
+- **Forks, not child sessions.** Every reply of a child session is inserted into its parent and wakes it.
+- **Tools are refused, not hidden.** The fork keeps the main session's tool list, so it can reuse its prompt cache.
+- **News is appended.** The history already sent stays unchanged, for the same reason.
+
+### Permissions and safety
+
+- The desktop half requests `server-write`, which it needs to create chats, send prompts and answer approvals.
+- Handoffs always need your approval, even with auto-accept turned on.
+- The main agent receives a handoff as a suggestion, together with your own words, because the chat may have read untrusted files or pages.
+
+## Limitations
+
+- No attachments or model picker: the chat uses the main session's model.
+- The main conversation shows no visible notice when a handoff arrives.
+- The plugin relies on experimental OpenCode APIs, so an update may break it.
+- [anomalyco/opencode#69799](https://github.com/anomalyco/opencode/pull/69799) proposes similar side threads in OpenCode itself. If it ships, this plugin may no longer be needed.
+
+## Development
+
+The tests use an isolated server and a scripted model. They need Python 3 and do not touch your sessions.
 
 ```bash
 tests/run.sh /usr/share/opencode/opencode-cli server 47267 47367
 ```
 
-Para probar la interfaz real sin ventana, deja un servidor abierto y lanza un caso, que guarda una captura en `.runs/`:
+To exercise the real desktop app offscreen, keep a test server running and play a case against it. The screenshot is saved in `.runs/`.
 
 ```bash
 DRIVE=hold.py tests/run.sh /usr/share/opencode/opencode-cli gui 47268 47368 &
 sleep 11
-tests/case.sh ask 13 '{"events":[{"t":5,"type":"tap","key":"prompt"},{"t":5.5,"type":"type","text":"/btw hola","every":0.03},{"t":8,"type":"key","name":"Enter"}]}'
-rm .runs/gui/hold   # cierra el servidor
+tests/case.sh ask 13 '{"events":[{"t":5,"type":"tap","key":"prompt"},{"t":5.5,"type":"type","text":"/btw hello","every":0.03},{"t":8,"type":"key","name":"Enter"}]}'
+rm .runs/gui/hold   # stops the server
 ```
+
+To add a language, copy [`gui/btw/locales/en.json`](gui/btw/locales/en.json) to `<language>.json` and translate the values.
+
+## License
+
+[MIT](LICENSE). This is an independent project, not affiliated with OpenCode.

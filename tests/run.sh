@@ -5,7 +5,7 @@ S="$(cd "$(dirname "$0")/.." && pwd)"
 CLI="$1"; TAG="$2"; PORT="$3"; MPORT="$4"
 R="$S/.runs/$TAG"; rm -rf "$R"; mkdir -p "$R"/{rt,rune,home,config/opencode/plugins/btw-chat,data,state,cache,proj}
 cp "$S/server/index.ts" "$R/config/opencode/plugins/btw-chat/index.ts"
-echo "contenido de notas" > "$R/proj/notes.txt"
+echo "contents of notes" > "$R/proj/notes.txt"
 cat > "$R/config/opencode/opencode.json" <<EOF
 {
   "\$schema": "https://opencode.ai/config.json",
@@ -22,7 +22,7 @@ cat > "$R/config/opencode/opencode.json" <<EOF
 EOF
 python3 "$S/tests/model.py" "$MPORT" "$R/requests.jsonl" & M=$!
 env -i PATH="$PATH" HOME="$R/home" XDG_CONFIG_HOME="$R/config" XDG_DATA_HOME="$R/data" XDG_STATE_HOME="$R/state" \
-  XDG_CACHE_HOME="$R/cache" OPENCODE_PASSWORD=spike OPENCODE_SERVER_PASSWORD=spike \
+  XDG_CACHE_HOME="$R/cache" OPENCODE_PASSWORD=btw-test OPENCODE_SERVER_PASSWORD=btw-test \
   "$CLI" serve --hostname 127.0.0.1 --port "$PORT" > "$R/server.log" 2>&1 & O=$!
 trap 'kill $O $M 2>/dev/null; wait 2>/dev/null' EXIT
 python3 "$S/tests/${DRIVE:-checks.py}" "http://127.0.0.1:$PORT" "$R"

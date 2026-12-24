@@ -13,25 +13,37 @@ def text_of(message):
     return "\n".join(p.get("text", "") for p in content or [] if isinstance(p, dict))
 
 
+# Canned replies for the README screenshot.
+DEMO = {
+    "Load the station data": "Done. `load_stations.py` reads the 42 station files and writes a single table to `data/stations.csv`.",
+    "Why CSV here?": "Mostly for convenience: the script already used `pandas.to_csv`, and the file is easy to inspect.\n\nThe downside is that **types are lost** and every read parses the whole file. With 42 stations, Parquet would be smaller and faster to load.",
+}
+
+
 def plan(messages):
     """Tool call or text, from the last user turn and whether a tool already answered it."""
     last_user = max(i for i, m in enumerate(messages) if m["role"] == "user")
     ask = text_of(messages[last_user])
     if any(m["role"] == "tool" for m in messages[last_user:]):
-        return "text", "FIN: " + text_of(messages[-1])[:160]
+        return "text", "DONE: " + text_of(messages[-1])[:160]
+    for prompt, reply in DEMO.items():
+        if prompt in ask:
+            return "text", reply
+    if "Tell it to use Parquet" in ask:
+        return "tool", ("btw_handoff", {"message": "Please write the station table to data/stations.parquet instead of CSV, and update the readers."})
     if "[[WRITE]]" in ask:
         return "tool", ("write", {"path": "hacked.txt", "filePath": "hacked.txt", "content": "x"})
     if "[[READ]]" in ask:
         return "tool", ("read", {"path": "notes.txt", "filePath": "notes.txt"})
     if "[[HANDOFF]]" in ask:
-        return "tool", ("btw_handoff", {"message": "usa parquet en vez de csv"})
+        return "tool", ("btw_handoff", {"message": "use parquet instead of csv"})
     if "[[BYPASS" in ask:
         target = ask.split("[[BYPASS ")[1].split("]]")[0]
-        code = f'return await tools.opencode.session.prompt({{ sessionID: "{target}", text: "SALTO-SIN-PERMISO" }})'
+        code = f'return await tools.opencode.session.prompt({{ sessionID: "{target}", text: "BYPASSED-APPROVAL" }})'
         return "tool", ("execute", {"code": code})
     if "[[SLOW]]" in ask:
         time.sleep(4)
-    return "text", "ECO: " + ask[-160:]
+    return "text", "ECHO: " + ask[-160:]
 
 
 class H(BaseHTTPRequestHandler):
@@ -66,7 +78,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         if kind == "text" and "[[STREAM]]" in value:
             for i in range(24):
-                piece = {**base, "choices": [{"index": 0, "delta": {"role": "assistant", "content": f"trozo{i} **negrita** "}, "finish_reason": None}]}
+                piece = {**base, "choices": [{"index": 0, "delta": {"role": "assistant", "content": f"chunk{i} **bold** "}, "finish_reason": None}]}
                 self.wfile.write(b"data: " + json.dumps(piece).encode() + b"\n\n"); self.wfile.flush(); time.sleep(0.25)
         for chunk in (
             {**base, "choices": [{"index": 0, "delta": delta, "finish_reason": None}]},

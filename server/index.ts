@@ -135,7 +135,7 @@ export default Plugin.define({
       const cut = text.length > NEWS_LIMIT ? `[older news cut]\n${text.slice(-NEWS_LIMIT)}` : text
       event.messages.push({
         text: `<btw-main-news>\n${cut}\n${open === -1 ? "" : "[the main agent is still working]\n"}</btw-main-news>`,
-        description: "Novedades de la sesión principal",
+        description: "News from the main session",
         metadata: { btw: { seen: fresh.at(-1)!.id } },
       })
     })
@@ -150,7 +150,7 @@ export default Plugin.define({
       if (event.action !== "btw_handoff") return
       if (!(await side(event.sessionID))) return
       event.effect = "ask"
-      event.message = "¿Enviar este mensaje a la sesión principal?"
+      event.message = "Send this message to the main session?"
     })
   },
 })

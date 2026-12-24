@@ -5,11 +5,11 @@ const ui = require("@opencode/ui");
 const WEAK = Object.freeze({ size: 13, lineHeight: 20, color: "text-weak", wrap: true });
 const SMALL = Object.freeze({ size: 12, lineHeight: 18, color: "text-faint", truncate: true, shrink: true, minW: 0 });
 
-function toolLine(part) {
+function toolLine(I18n, part) {
     const input = part.state.input;
     const of = input && typeof input === "object" ? input : {};
     const target = of.path || of.filePath || of.pattern || of.query || of.url || of.message || "";
-    const mark = part.state.status === "error" ? " · rechazada o con error" : "";
+    const mark = part.state.status === "error" ? ` · ${I18n.T("chat.toolFailed")}` : "";
     return `${part.name}${target ? ` · ${target}` : ""}${mark}`;
 }
 
@@ -23,7 +23,7 @@ function question(key, text) {
     ]);
 }
 
-function answer(message, live) {
+function answer(I18n, message, live) {
     const done = message.time.completed !== undefined;
     const nodes = [];
     let nth = 0;
@@ -36,7 +36,7 @@ function answer(message, live) {
                 nodes.push(ui.markdown({ key: `${message.id}-${i}`, source, streaming: !done, lineHeight: 22, w: "full" }));
             }
         } else if (part.type === "tool") {
-            nodes.push(ui.text(toolLine(part), { ...SMALL, key: `${message.id}-${i}` }));
+            nodes.push(ui.text(toolLine(I18n, part), { ...SMALL, key: `${message.id}-${i}` }));
         }
     });
     // Text whose start this window has not read yet.
@@ -44,19 +44,19 @@ function answer(message, live) {
         nodes.push(ui.markdown({ key: `${message.id}-live`, source: live[nth], streaming: true, lineHeight: 22, w: "full" }));
     }
     if (message.error && message.error.type === "aborted") {
-        nodes.push(ui.text("Detenido", { ...SMALL, key: `${message.id}-error` }));
+        nodes.push(ui.text(I18n.T("chat.stopped"), { ...SMALL, key: `${message.id}-error` }));
     } else if (message.error) {
         nodes.push(
-            ui.text(message.error.message || "El modelo devolvió un error", { ...WEAK, key: `${message.id}-error`, color: "status-danger" }),
+            ui.text(message.error.message || I18n.T("chat.error"), { ...WEAK, key: `${message.id}-error`, color: "status-danger" }),
         );
     }
     return nodes.length ? ui.col({ key: message.id, w: "full", gap: 8 }, nodes) : null;
 }
 
-function approval(chats, state, item) {
+function approval(I18n, chats, state, item) {
     const handoff = item.action === "btw_handoff";
     return ui.col({ key: item.id, w: "full", px: 12, py: 12, gap: 10, radius: 10, fill: "surface-2" }, [
-        ui.text(item.message || `¿Permitir ${item.action}?`, { size: 13, lineHeight: 20, weight: "medium", wrap: true }),
+        ui.text(handoff ? I18n.T("handoff.title") : item.message || I18n.T("approval.title", { action: item.action }), { size: 13, lineHeight: 20, weight: "medium", wrap: true }),
         // The whole text, however long: it is what gets approved.
         ui.col({ key: `${item.id}-text`, w: "full", maxH: 240, scrollY: true }, [
             ui.text(item.resources.join("\n"), { ...WEAK, color: "text-chrome", selectable: true, w: "full" }),
@@ -64,14 +64,14 @@ function approval(chats, state, item) {
         ui.row({ w: "full", gap: 8, justify: "end" }, [
             ui.button({
                 key: "btw-deny",
-                text: handoff ? "No enviar" : "Denegar",
+                text: I18n.T(handoff ? "handoff.deny" : "approval.deny"),
                 variant: "outline",
                 size: "small",
                 onPress: () => chats.reply(state, item.id, "reject"),
             }),
             ui.button({
                 key: "btw-allow",
-                text: handoff ? "Enviar a la principal" : "Permitir una vez",
+                text: I18n.T(handoff ? "handoff.allow" : "approval.allow"),
                 variant: "contrast",
                 size: "small",
                 onPress: () => chats.reply(state, item.id, "once"),
@@ -80,37 +80,37 @@ function approval(chats, state, item) {
     ]);
 }
 
-exports.render = function (view, chats, entry) {
+exports.render = function (view, I18n, chats, entry) {
     chats.version();
     const state = chats.peek(entry.id);
     if (!state) {
         // Restored with the window: its first read starts outside the render.
         task.defer(() => chats.ensure(entry));
-        return ui.col({ w: "full", h: "full", fill: "bg-base", px: 16, py: 16 }, [ui.shimmer("Cargando", { size: 13 })]);
+        return ui.col({ w: "full", h: "full", fill: "bg-base", px: 16, py: 16 }, [ui.shimmer(I18n.T("chat.loading"), { size: 13 })]);
     }
-    const body = view.Memo(`btw-body-${entry.id}`, state.version, () => {
+    const body = view.Memo(`btw-body-${entry.id}`, `${state.version}:${I18n.Locale().id}`, () => {
         const nodes = [];
         for (const message of state.messages) {
             if (message.type === "user") {
                 nodes.push(question(message.id, message.text));
             } else if (message.type === "assistant") {
-                nodes.push(answer(message, state.live[message.id]));
+                nodes.push(answer(I18n, message, state.live[message.id]));
             } else if (message.type === "synthetic" && message.metadata && message.metadata.btw && message.metadata.btw.seen) {
-                nodes.push(ui.text("Recibidas las novedades de la principal", { ...SMALL, key: message.id }));
+                nodes.push(ui.text(I18n.T("chat.news"), { ...SMALL, key: message.id }));
             }
         }
         if (state.sending) {
             nodes.push(question("btw-sending", state.sending.text));
         }
         if (!state.loaded) {
-            nodes.push(ui.shimmer("Cargando", { key: "btw-loading", size: 13 }));
+            nodes.push(ui.shimmer(I18n.T("chat.loading"), { key: "btw-loading", size: 13 }));
         } else if (state.permissions.length) {
-            state.permissions.forEach((item) => nodes.push(approval(chats, state, item)));
+            state.permissions.forEach((item) => nodes.push(approval(I18n, chats, state, item)));
         } else if (state.busy || state.sending) {
-            nodes.push(ui.shimmer("Trabajando", { key: "btw-working", size: 13 }));
+            nodes.push(ui.shimmer(I18n.T("chat.working"), { key: "btw-working", size: 13 }));
         } else if (!state.messages.some((m) => m.type === "user")) {
             nodes.push(
-                ui.text("Pregunta lo que quieras sobre esta sesión. Para pasarle algo a la principal, di «dile que…».", {
+                ui.text(I18n.T("chat.empty"), {
                     ...WEAK,
                     key: "btw-empty",
                     w: "full",
@@ -128,7 +128,7 @@ exports.render = function (view, chats, entry) {
             ui.field({
                 key: "btw-field",
                 editor: state.editor,
-                placeholder: "Pregunta en el chat lateral…",
+                placeholder: I18n.T("field.placeholder"),
                 multiline: true,
                 keys: ["Enter"],
                 grow: 1,
@@ -136,21 +136,21 @@ exports.render = function (view, chats, entry) {
                 maxH: 160,
             }),
             state.busy
-                ? ui.iconButton({ key: "btw-stop", icon: "stop", label: "Detener", variant: "contrast", onPress: () => chats.stop(state) })
-                : ui.iconButton({ key: "btw-send", icon: "arrow-up", label: "Enviar", variant: "contrast", onPress: () => chats.submit(state) }),
+                ? ui.iconButton({ key: "btw-stop", icon: "stop", label: I18n.T("field.stop"), variant: "contrast", onPress: () => chats.stop(state) })
+                : ui.iconButton({ key: "btw-send", icon: "arrow-up", label: I18n.T("field.send"), variant: "contrast", onPress: () => chats.submit(state) }),
         ]),
     ]);
 };
 
-exports.closed = function (entries, reopen) {
+exports.closed = function (I18n, entries, reopen) {
     return ui.col({ key: "btw-closed", w: "full", gap: 4 }, [
-        ui.text("Chats laterales", { ...SMALL, key: "btw-closed-title" }),
+        ui.text(I18n.T("panel.closed"), { ...SMALL, key: "btw-closed-title" }),
         ...entries.slice(0, 10).map((entry, i) =>
             ui.row(
                 {
                     key: `btw-closed-${i}`,
                     role: "button",
-                    label: `Reabrir ${entry.title}`,
+                    label: I18n.T("panel.reopen", { title: entry.title }),
                     w: "full",
                     h: 32,
                     px: 8,

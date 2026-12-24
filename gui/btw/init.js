@@ -15,6 +15,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
     const Layout = ctx.GetService("Layout");
     const Toast = ctx.GetService("Toast");
+    const I18n = ctx.GetService("I18n");
     // By the session whose side panel holds the tab: [{ id, title, main, server, created }].
     // Closed chats stay listed, so Recently closed can bring them back.
     const saved = ctx.GetService("Store").SessionValue("chats", { chats: [] });
@@ -77,9 +78,9 @@ module.exports = plugin.defineWindow((ctx) => {
 
     ctx.AddCommand({
         id: "ask",
-        title: "Chat lateral",
-        description: "Abre un chat al lado que conoce esta sesión",
-        group: "Sesión",
+        title: I18n.T("command.title"),
+        description: I18n.T("command.description"),
+        group: I18n.T("command.group"),
         section: "session",
         slash: { name: "btw", arguments: true },
         requiresSession: true,
@@ -93,7 +94,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 try {
                     await open(session, question);
                 } catch (error) {
-                    Toast.Error("No se pudo abrir el chat lateral", String((error && error.message) || error));
+                    Toast.Error(I18n.T("open.failed"), String((error && error.message) || error));
                 }
             });
         },
@@ -101,7 +102,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     ctx.AddPanel({
         id: "chat",
-        title: "Chat lateral",
+        title: I18n.T("panel.title"),
         icon: "comment",
         launcher: false,
         list: (session, open) =>
@@ -110,7 +111,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 .map((entry) => ({ instance: entry.id, title: entry.title })),
         render: (view, props) => {
             const entry = list(props.sessionId).find((item) => item.id === props.instance);
-            return entry ? panel.render(view, chats, entry) : null;
+            return entry ? panel.render(view, I18n, chats, entry) : null;
         },
         closedTab: (props) => {
             const entry = list(props.sessionId).find((item) => item.id === props.instance);
@@ -127,7 +128,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const closed = session
                 ? list(session).filter((entry) => Layout.PanelState(entry.id, session) === "closed")
                 : [];
-            return closed.length ? panel.closed(closed.reverse(), (id) => reopen(session, id)) : null;
+            return closed.length ? panel.closed(I18n, closed.reverse(), (id) => reopen(session, id)) : null;
         },
     });
 });
