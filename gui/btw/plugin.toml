@@ -1,0 +1,11 @@
+id = "btw"
+name = "BTW (chat)"
+version = "2.1.0"
+contract = "1.14"
+description = "/btw abre un chat lateral que conoce la sesión y puede pasarle mensajes a la principal"
+entry = "init.js"
+capabilities = ["server-write"]
+
+[[stores]]
+name = "chats"
+scope = "session"
