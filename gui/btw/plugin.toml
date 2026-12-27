@@ -1,6 +1,6 @@
 id = "btw"
 name = "BTW Chat"
-version = "1.0.0"
+version = "1.0.1"
 contract = "1.14"
 description = "Turns /btw into a side chat that knows the session and can hand messages to the main agent"
 entry = "init.js"

@@ -2,6 +2,7 @@
   "command.title": "Chat lateral",
   "command.description": "Abre un chat al lado que conoce esta sesión",
   "command.group": "Sesión",
+  "open.progress": "Abriendo el chat lateral…",
   "open.failed": "No se pudo abrir el chat lateral",
   "panel.title": "Chat lateral",
   "panel.closed": "Chats laterales",

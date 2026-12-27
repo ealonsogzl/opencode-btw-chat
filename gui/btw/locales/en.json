@@ -2,6 +2,7 @@
   "command.title": "Side chat",
   "command.description": "Open a chat beside this session that knows its context",
   "command.group": "Session",
+  "open.progress": "Opening the side chat…",
   "open.failed": "Couldn’t open the side chat",
   "panel.title": "Side chat",
   "panel.closed": "Side chats",

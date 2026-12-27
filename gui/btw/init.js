@@ -39,7 +39,7 @@ module.exports = plugin.defineWindow((ctx) => {
         return current.id;
     }
 
-    async function open(session, question) {
+    async function open(session, question, shown) {
         const server = session.serverId;
         const strip = rootOf(session);
         const info = await chats.request("GET", `/api/session/${session.id}`, undefined, server);
@@ -62,6 +62,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const state = chats.ensure(entry);
         const beside = Layout.RegionOpen(strip);
         Layout.OpenPanel("chat", { sessionId: strip, instance: fork.id });
+        shown();
         // Narrower than the region's default, unless the user already had it open at a width of their own.
         if (!beside) {
             task.delay(0.05, () => Layout.ResizeSide(WIDTH));
@@ -90,10 +91,13 @@ module.exports = plugin.defineWindow((ctx) => {
                 return;
             }
             const question = (input || "").trim();
+            // Forking a long session takes seconds.
+            const opening = Toast.Show({ title: I18n.T("open.progress"), variant: "loading", persistent: true });
             task.spawn(async () => {
                 try {
-                    await open(session, question);
+                    await open(session, question, () => opening.Dismiss());
                 } catch (error) {
+                    opening.Dismiss();
                     Toast.Error(I18n.T("open.failed"), String((error && error.message) || error));
                 }
             });

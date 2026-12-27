@@ -1,6 +1,6 @@
 # BTW Chat for OpenCode
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.1-blue)](CHANGELOG.md)
 [![OpenCode Desktop](https://img.shields.io/badge/OpenCode%20Desktop-2.6.7-black)](https://opencode.ai)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 

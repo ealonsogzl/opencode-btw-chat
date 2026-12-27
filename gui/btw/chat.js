@@ -1,7 +1,10 @@
 // The side chats' state in this window: each fork's own messages, the answer being written, its
 // pending approvals, and the requests that change them.
 
-const PAGE = 200;
+// How many of the main session's messages a read may bring along. They can be megabytes each, and every
+// event reads again, so a read asks for little more than the chat's own messages.
+const SPARE = 6;
+const LIMIT_MAX = 200;
 
 exports.create = function (ctx, Server) {
     const changed = ctx.CreateSignal();
@@ -25,6 +28,19 @@ exports.create = function (ctx, Server) {
         refresh(state);
     }
 
+    // The chat's own messages, oldest first. Those copied from the main session keep their times, from
+    // before the fork, so the first of them marks where the chat starts.
+    async function own(id, server, created, limit) {
+        for (;;) {
+            const page = await request("GET", `/api/session/${id}/message?order=desc&limit=${limit}`, undefined, server);
+            const mine = page.filter((m) => new Date(m.time.created).getTime() >= created);
+            if (mine.length < page.length || page.length < limit || limit === LIMIT_MAX) {
+                return mine.reverse();
+            }
+            limit = Math.min(limit * 2, LIMIT_MAX);
+        }
+    }
+
     // One read at a time; news during a read asks for one more after it.
     async function load(state) {
         if (state.loading) {
@@ -37,11 +53,10 @@ exports.create = function (ctx, Server) {
             do {
                 state.again = false;
                 const [messages, permissions] = await Promise.all([
-                    request("GET", `/api/session/${id}/message?order=desc&limit=${PAGE}`, undefined, server),
+                    own(id, server, created, Math.min(state.messages.length + SPARE, LIMIT_MAX)),
                     request("GET", `/api/session/${id}/permission`, undefined, server),
                 ]);
-                // Messages copied from the main session keep their times, from before the fork.
-                state.messages = messages.filter((m) => new Date(m.time.created).getTime() >= created).reverse();
+                state.messages = messages;
                 state.permissions = permissions;
                 const last = state.messages.findLast((m) => m.type === "user" || m.type === "idle");
                 state.busy = last !== undefined && last.type === "user";

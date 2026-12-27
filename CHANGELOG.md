@@ -2,6 +2,11 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-27
+
+- Fixed side chats of very large sessions, which stayed on "Loading" with a "body length exceeds" error.
+- A notice shows while the side chat opens, which takes a few seconds in long sessions.
+
 ## [1.0.0] - 2026-12-24
 
 First release, tested with OpenCode Desktop 2.6.7.
@@ -14,4 +19,5 @@ First release, tested with OpenCode Desktop 2.6.7.
 - English and Spanish interface.
 - Install script and automated server checks.
 
+[1.0.1]: https://github.com/ealonsogzl/opencode-btw-chat/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/ealonsogzl/opencode-btw-chat/releases/tag/v1.0.0
