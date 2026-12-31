@@ -20,5 +20,9 @@
   "approval.allow": "Permitir una vez",
   "handoff.title": "¿Enviar este mensaje a la sesión principal?",
   "handoff.deny": "No enviar",
-  "handoff.allow": "Enviar a la principal"
+  "handoff.allow": "Enviar a la principal",
+  "panel.unread": "Respuesta nueva",
+  "model.choose": "Elegir modelo",
+  "model.effort": "Esfuerzo",
+  "model.default": "Predeterminado"
 }

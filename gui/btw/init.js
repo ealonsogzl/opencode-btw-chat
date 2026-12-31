@@ -16,6 +16,8 @@ module.exports = plugin.defineWindow((ctx) => {
     const Layout = ctx.GetService("Layout");
     const Toast = ctx.GetService("Toast");
     const I18n = ctx.GetService("I18n");
+    const Menu = ctx.GetService("Menu");
+    const Models = ctx.GetService("Models");
     // By the session whose side panel holds the tab: [{ id, title, main, server, created }].
     const Store = ctx.GetService("Store");
     const saved = Store.SessionValue("chats", { chats: [] });
@@ -24,7 +26,10 @@ module.exports = plugin.defineWindow((ctx) => {
     const index = Store.Value("open", []);
     // Closed chats whose deletion the server has not confirmed: [{ id, server }].
     const trash = Store.Value("trash", []);
-    const chats = chat.create(ctx, Server);
+    const chats = chat.create(ctx, Server, (entry) => {
+        const item = index.Get().find((other) => other.id === entry.id);
+        return Boolean(item) && item.owners.some((id) => Layout.PanelState(entry.id, id) === "visible");
+    });
 
     const list = (session) => {
         const value = saved.Get(session);
@@ -159,7 +164,11 @@ module.exports = plugin.defineWindow((ctx) => {
                 .map((entry) => ({ instance: entry.id, title: entry.title })),
         render: (view, props) => {
             const entry = list(props.sessionId).find((item) => item.id === props.instance);
-            return entry ? panel.render(view, I18n, chats, entry) : null;
+            return entry ? panel.render(view, I18n, Menu, Models, chats, entry) : null;
+        },
+        label: (view, props) => {
+            const entry = list(props.sessionId).find((item) => item.id === props.instance);
+            return entry ? panel.label(view, I18n, chats, entry) : null;
         },
         // Nothing for Recently closed: the chat is gone.
         closedTab: () => null,

@@ -15,7 +15,14 @@ cat > "$R/config/opencode/opencode.json" <<EOF
       "name": "Fake",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": { "baseURL": "http://127.0.0.1:$MPORT/v1", "apiKey": "none" },
-      "models": { "m1": { "name": "M1", "limit": { "context": 200000, "output": 8000 }, "capabilities": { "tools": true } } }
+      "models": { "m1": { "name": "M1", "limit": { "context": 200000, "output": 8000 }, "capabilities": { "tools": true } },
+        "m2": { "name": "M2", "limit": { "context": 200000, "output": 8000 }, "capabilities": { "tools": true }, "variants": [{ "id": "low" }, { "id": "high" }] } }
+    },
+    "other": {
+      "name": "Other",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "http://127.0.0.1:$MPORT/v1", "apiKey": "none" },
+      "models": { "m3": { "name": "M3", "limit": { "context": 200000, "output": 8000 }, "capabilities": { "tools": true } } }
     }
   }
 }

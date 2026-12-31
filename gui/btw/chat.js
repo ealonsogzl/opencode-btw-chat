@@ -6,7 +6,8 @@
 const SPARE = 6;
 const LIMIT_MAX = 200;
 
-exports.create = function (ctx, Server) {
+// `visible(entry)` tells whether the user has that chat's tab on screen.
+exports.create = function (ctx, Server, visible) {
     const changed = ctx.CreateSignal();
     const states = Object.create(null);
 
@@ -38,6 +39,34 @@ exports.create = function (ctx, Server) {
                 return mine.reverse();
             }
             limit = Math.min(limit * 2, LIMIT_MAX);
+        }
+    }
+
+    // The model the chat runs on, and the ones it can switch to.
+    async function loadModel(state) {
+        const { id, server } = state.entry;
+        try {
+            const info = await request("GET", `/api/session/${id}`, undefined, server);
+            state.model = info.model || null;
+            refresh(state);
+            if (!state.models.length) {
+                const directory = info.location && info.location.directory;
+                const res = await Server.RequestAsync("GET", "/api/model", undefined, { server, directory });
+                state.models = ((res.ok && res.json && res.json.data) || []).filter((model) => model.enabled !== false);
+                refresh(state);
+            }
+        } catch (error) {
+            // The chat works without its picker; the next reconnection reads it again.
+        }
+    }
+
+    async function setModel(state, model) {
+        try {
+            await request("POST", `/api/session/${state.entry.id}/model`, { model }, state.entry.server);
+            state.model = model;
+            refresh(state);
+        } catch (error) {
+            fail(state, error);
         }
     }
 
@@ -95,6 +124,9 @@ exports.create = function (ctx, Server) {
             permissions: [],
             live: Object.create(null),
             sending: null,
+            model: null,
+            models: [],
+            unread: false,
             busy: false,
             loaded: false,
             loading: false,
@@ -108,7 +140,10 @@ exports.create = function (ctx, Server) {
                 submit(state);
             }
         });
-        task.defer(() => load(state));
+        task.defer(() => {
+            load(state);
+            loadModel(state);
+        });
         return state;
     }
 
@@ -168,13 +203,23 @@ exports.create = function (ctx, Server) {
         if (event.type === "session.execution.succeeded") {
             state.live = Object.create(null);
         }
+        if (/^session\.execution\.(succeeded|failed)$|^permission\.asked$/.test(event.type) && !visible(state.entry)) {
+            state.unread = true;
+            refresh(state);
+        }
+        if (event.type.startsWith("session.model.")) {
+            loadModel(state);
+        }
         load(state);
     }
     Server.OnEvent("session.", { server: "*" }).Connect(heard);
     Server.OnEvent("permission.", { server: "*" }).Connect(heard);
     Server.Connected.Connect((up) => {
         if (up) {
-            Object.values(states).forEach(load);
+            Object.values(states).forEach((state) => {
+                load(state);
+                loadModel(state);
+            });
         }
     });
 
@@ -184,6 +229,11 @@ exports.create = function (ctx, Server) {
         send,
         submit,
         remove,
+        setModel,
+        read: (state) => {
+            state.unread = false;
+            refresh(state);
+        },
         forget: (id) => {
             delete states[id];
         },

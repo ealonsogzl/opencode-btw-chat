@@ -1,6 +1,6 @@
 # BTW Chat for OpenCode
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue)](CHANGELOG.md)
 [![OpenCode Desktop](https://img.shields.io/badge/OpenCode%20Desktop-2.7.0-black)](https://opencode.ai)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -15,6 +15,8 @@ Turns OpenCode Desktop's one-shot `/btw` into a **side chat** that knows your se
 - **Ask without interrupting.** `/btw Why CSV here?` opens a chat in the side panel. The main agent keeps working and does not see the conversation.
 - **Follow up.** Keep asking in the same chat. Answers stream in, and you can stop them.
 - **Hand work over.** Say "tell it to use Parquet" and the chat drafts a message for the main agent. You see the exact text, and nothing is sent until you approve it.
+- **Pick the model.** Each chat can run on its own model and effort, without touching the main session's.
+- **See new answers.** A dot marks the tab when an answer arrives while you look elsewhere.
 - **Stay current.** If the main session moves on, the chat gets the news with your next question.
 - **Read-only.** The chat can read files and search. Edits, shell commands and subagents are refused.
 - **Temporary.** Closing a chat deletes its conversation from OpenCode's database. An open one survives a restart.
@@ -47,6 +49,7 @@ To update, run `git pull && ./install.sh`. To bring back the built-in `/btw`, ru
 | Send, or add a line | `Enter`, or `Shift+Enter` |
 | Message the main agent | Ask the chat to tell it something, then choose **Send to main** |
 | Correct work in progress | Say that it is urgent, so the message arrives at the agent's next step instead of when it finishes |
+| Change the model or effort | Use the menus under the chat's text field. They apply from the next message |
 | Delete the chat | Close its tab. This cannot be undone |
 
 ## How it works
@@ -73,7 +76,8 @@ Each chat is an archived fork of the session, marked with `metadata.btw.main`. T
 
 ## Limitations
 
-- No attachments or model picker: the chat uses the main session's model.
+- No attachments.
+- The model menu lists every enabled model, including those hidden in OpenCode's own picker.
 - The main conversation shows no visible notice when a handoff arrives.
 - The plugin relies on experimental OpenCode APIs, so an update may break it.
 - OpenCode 2.7.0 includes side threads of its own, which are kept until you delete them. This plugin replaces them with temporary chats.

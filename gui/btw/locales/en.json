@@ -20,5 +20,9 @@
   "approval.allow": "Allow once",
   "handoff.title": "Send this message to the main session?",
   "handoff.deny": "Don’t send",
-  "handoff.allow": "Send to main"
+  "handoff.allow": "Send to main",
+  "panel.unread": "New answer",
+  "model.choose": "Choose model",
+  "model.effort": "Effort",
+  "model.default": "Default"
 }

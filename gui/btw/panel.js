@@ -80,13 +80,90 @@ function approval(I18n, chats, state, item) {
     ]);
 }
 
-exports.render = function (view, I18n, chats, entry) {
+// The tab's title, with a dot while it holds something the user has not seen.
+exports.label = function (view, I18n, chats, entry) {
+    chats.version();
+    const state = chats.peek(entry.id);
+    const unread = Boolean(state && state.unread);
+    return view.Memo(`btw-label-${entry.id}`, `${unread}:${I18n.Locale().id}`, () =>
+        ui.row({ shrink: true, minW: 0, gap: 6, align: "center" }, [
+            ui.icon("comment", { size: 16 }),
+            ui.text(entry.title, { size: 13, lineHeight: 20, noWrap: true, truncate: true, shrink: true, minW: 0, maxW: 160 }),
+            unread ? ui.box({ key: "btw-unread", role: "img", label: I18n.T("panel.unread"), w: 6, h: 6, radius: 3, fill: "status-info" }) : null,
+        ].filter(Boolean)),
+    );
+};
+
+const same = (model, ref) => Boolean(ref) && model.id === ref.id && model.providerID === ref.providerID;
+const named = (variant) => variant.charAt(0).toUpperCase() + variant.slice(1);
+
+// The model and its effort, each a menu.
+function pickers(I18n, Menu, Models, chats, state) {
+    const { models } = state;
+    // A session on the default model names none; its last answer does.
+    const last = state.messages.findLast((message) => message.type === "assistant" && message.model);
+    const ref = state.model || (last && last.model);
+    if (!models.length) {
+        return null;
+    }
+    const current = models.find((model) => same(model, ref));
+    const pick = async (anchorKey, label, items) => {
+        const id = await Menu.OpenAsync({ anchorKey, label, side: "top", items });
+        return id === null || id === undefined ? undefined : id;
+    };
+    const chooseModel = async () => {
+        const providers = new Map();
+        models.forEach((model, i) => {
+            const item = { id: String(i), title: model.name || model.id, checked: same(model, ref) };
+            providers.set(model.providerID, [...(providers.get(model.providerID) || []), item]);
+        });
+        const items = [...providers].map(([id, children]) => ({
+            title: Models.Get(id, "").providerName || id,
+            checked: children.some((item) => item.checked),
+            children,
+        }));
+        const id = await pick("btw-model", I18n.T("model.choose"), items.length === 1 ? items[0].children : items);
+        const model = id && models[Number(id)];
+        if (model && !same(model, ref)) {
+            chats.setModel(state, { providerID: model.providerID, id: model.id });
+        }
+    };
+    const variants = (current && current.variants) || [];
+    const chosen = ref && ref.variant !== "default" ? ref.variant : undefined;
+    const usual = current && current.experimental && current.experimental.defaultVariant;
+    const variant = chosen || usual;
+    const chooseVariant = async () => {
+        const items = variants.map((item) => ({ id: item.id, title: named(item.id), checked: item.id === variant }));
+        if (!usual) {
+            items.unshift({ id: "default", title: I18n.T("model.default"), checked: !variant });
+        }
+        const id = await pick("btw-effort", I18n.T("model.effort"), items);
+        if (id && id !== (variant || "default")) {
+            chats.setModel(state, { providerID: ref.providerID, id: ref.id, ...(id === "default" ? {} : { variant: id }) });
+        }
+    };
+    const trigger = (key, label, text, onPress) =>
+        ui.row(
+            { key, role: "button", label, help: label, h: 24, px: 6, gap: 4, align: "center", radius: 6, shrink: true, minW: 0,
+                hover: "surface-hover", press: "surface-press", menuTrigger: true, onPress: () => task.spawn(onPress) },
+            [ui.text(text, { ...SMALL, color: "text-weak" }), ui.icon("chevron-down", { size: 12, color: "icon-weak" })],
+        );
+    return ui.row({ key: "btw-pickers", w: "full", px: 10, pb: 8, gap: 2, align: "center" }, [
+        trigger("btw-model", I18n.T("model.choose"), current ? current.name || current.id : (ref && ref.id) || I18n.T("model.choose"), chooseModel),
+        variants.length ? trigger("btw-effort", I18n.T("model.effort"), variant ? named(variant) : I18n.T("model.default"), chooseVariant) : null,
+    ].filter(Boolean));
+}
+
+exports.render = function (view, I18n, Menu, Models, chats, entry) {
     chats.version();
     const state = chats.peek(entry.id);
     if (!state) {
         // Restored with the window: its first read starts outside the render.
         task.defer(() => chats.ensure(entry));
         return ui.col({ w: "full", h: "full", fill: "bg-base", px: 16, py: 16 }, [ui.shimmer(I18n.T("chat.loading"), { size: 13 })]);
+    }
+    if (state.unread) {
+        task.defer(() => chats.read(state));
     }
     const body = view.Memo(`btw-body-${entry.id}`, `${state.version}:${I18n.Locale().id}`, () => {
         const nodes = [];
@@ -124,7 +201,7 @@ exports.render = function (view, I18n, chats, entry) {
     });
     return ui.col({ key: "btw-chat", w: "full", h: "full", fill: "bg-base" }, [
         ui.col({ key: `btw-scroll-${entry.id}`, w: "full", grow: 1, minH: 0, scrollY: true, stickBottom: true }, [body]),
-        ui.row({ w: "full", px: 12, pb: 12, pt: 8, gap: 8, align: "end" }, [
+        ui.row({ w: "full", px: 12, pb: state.models.length ? 4 : 12, pt: 8, gap: 8, align: "end" }, [
             ui.field({
                 key: "btw-field",
                 editor: state.editor,
@@ -139,5 +216,6 @@ exports.render = function (view, I18n, chats, entry) {
                 ? ui.iconButton({ key: "btw-stop", icon: "stop", label: I18n.T("field.stop"), variant: "contrast", onPress: () => chats.stop(state) })
                 : ui.iconButton({ key: "btw-send", icon: "arrow-up", label: I18n.T("field.send"), variant: "contrast", onPress: () => chats.submit(state) }),
         ]),
-    ]);
+        pickers(I18n, Menu, Models, chats, state),
+    ].filter(Boolean));
 };
