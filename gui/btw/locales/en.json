@@ -5,8 +5,6 @@
   "open.progress": "Opening the side chat…",
   "open.failed": "Couldn’t open the side chat",
   "panel.title": "Side chat",
-  "panel.closed": "Side chats",
-  "panel.reopen": "Reopen {{title}}",
   "chat.loading": "Loading",
   "chat.working": "Working",
   "chat.stopped": "Stopped",

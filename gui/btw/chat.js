@@ -73,6 +73,16 @@ exports.create = function (ctx, Server) {
         }
     }
 
+    // Whether the chat is gone from the server. False when it could not be reached.
+    async function remove(id, server) {
+        try {
+            const res = await Server.RequestAsync("DELETE", `/api/session/${id}`, undefined, { server });
+            return res.ok || res.status === 404;
+        } catch (error) {
+            return false;
+        }
+    }
+
     function ensure(entry) {
         const known = states[entry.id];
         if (known) {
@@ -173,6 +183,10 @@ exports.create = function (ctx, Server) {
         ensure,
         send,
         submit,
+        remove,
+        forget: (id) => {
+            delete states[id];
+        },
         peek: (id) => states[id],
         version: () => changed.Version(),
         stop: (state) => act(state, "interrupt", {}),

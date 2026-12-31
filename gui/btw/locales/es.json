@@ -5,8 +5,6 @@
   "open.progress": "Abriendo el chat lateral…",
   "open.failed": "No se pudo abrir el chat lateral",
   "panel.title": "Chat lateral",
-  "panel.closed": "Chats laterales",
-  "panel.reopen": "Reabrir {{title}}",
   "chat.loading": "Cargando",
   "chat.working": "Trabajando",
   "chat.stopped": "Detenido",

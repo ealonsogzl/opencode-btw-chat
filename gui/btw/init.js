@@ -17,8 +17,13 @@ module.exports = plugin.defineWindow((ctx) => {
     const Toast = ctx.GetService("Toast");
     const I18n = ctx.GetService("I18n");
     // By the session whose side panel holds the tab: [{ id, title, main, server, created }].
-    // Closed chats stay listed, so Recently closed can bring them back.
-    const saved = ctx.GetService("Store").SessionValue("chats", { chats: [] });
+    const Store = ctx.GetService("Store");
+    const saved = Store.SessionValue("chats", { chats: [] });
+    // Every open chat, by the sessions it goes away with: [{ id, server, owners }]. A deleted session's own
+    // stored value can no longer be read.
+    const index = Store.Value("open", []);
+    // Closed chats whose deletion the server has not confirmed: [{ id, server }].
+    const trash = Store.Value("trash", []);
     const chats = chat.create(ctx, Server);
 
     const list = (session) => {
@@ -47,18 +52,24 @@ module.exports = plugin.defineWindow((ctx) => {
         const fork = await chats.request("POST", `/api/session/${main}/fork`, {}, server);
         const line = question.replace(/\s+/g, " ");
         const title = line.length > TITLE_MAX ? `${line.slice(0, TITLE_MAX)}…` : line || "btw";
-        await chats.request(
-            "PATCH",
-            `/api/session/${fork.id}`,
-            {
-                title: line ? `btw · ${title}` : "btw",
-                metadata: { ...(fork.metadata || {}), btw: { main } },
-                archived: true,
-            },
-            server,
-        );
+        try {
+            await chats.request(
+                "PATCH",
+                `/api/session/${fork.id}`,
+                {
+                    title: line ? `btw · ${title}` : "btw",
+                    metadata: { ...(fork.metadata || {}), btw: { main } },
+                    archived: true,
+                },
+                server,
+            );
+        } catch (error) {
+            erase(fork.id, server);
+            throw error;
+        }
         const entry = { id: fork.id, title, main, server, created: new Date(fork.time.created).getTime() };
         saved.Set(strip, { chats: [...list(strip), entry] });
+        index.Set([...index.Get(), { id: entry.id, server, owners: [main, strip] }]);
         const state = chats.ensure(entry);
         const beside = Layout.RegionOpen(strip);
         Layout.OpenPanel("chat", { sessionId: strip, instance: fork.id });
@@ -73,9 +84,42 @@ module.exports = plugin.defineWindow((ctx) => {
         state.editor.Focus();
     }
 
-    function reopen(session, id) {
-        Layout.OpenPanel("chat", { sessionId: session, instance: id });
+    // A chat lasts as long as its tab: closing it deletes the fork, and with it all the server stored of it.
+    // It waits in `trash` until the server confirms, so one closed while offline goes on the next connection.
+    function discard(strip, entry) {
+        saved.Set(strip, { chats: list(strip).filter((item) => item.id !== entry.id) });
+        erase(entry.id, entry.server);
     }
+
+    function erase(id, server) {
+        chats.forget(id);
+        index.Set(index.Get().filter((item) => item.id !== id));
+        trash.Set([...trash.Get().filter((item) => item.id !== id), { id, server }]);
+        task.spawn(empty);
+    }
+
+    async function empty() {
+        for (const item of trash.Get()) {
+            if (await chats.remove(item.id, item.server)) {
+                trash.Set(trash.Get().filter((other) => other.id !== item.id));
+            }
+        }
+    }
+
+    Server.Connected.Connect((up) => {
+        if (up) {
+            task.spawn(empty);
+        }
+    });
+    task.defer(() => task.spawn(empty));
+
+    // Deleting a session takes its side chats along.
+    Server.OnEvent("session.deleted", { server: "*" }).Connect((event) => {
+        const id = event.data && event.data.sessionID;
+        index.Get()
+            .filter((item) => item.owners.includes(id))
+            .forEach((item) => erase(item.id, item.server));
+    });
 
     ctx.AddCommand({
         id: "ask",
@@ -117,22 +161,16 @@ module.exports = plugin.defineWindow((ctx) => {
             const entry = list(props.sessionId).find((item) => item.id === props.instance);
             return entry ? panel.render(view, I18n, chats, entry) : null;
         },
-        closedTab: (props) => {
+        // Nothing for Recently closed: the chat is gone.
+        closedTab: () => null,
+        onClose: (props) => {
             const entry = list(props.sessionId).find((item) => item.id === props.instance);
-            return entry ? { title: entry.title, icon: "comment" } : null;
-        },
-    });
-
-    // The side panel's New tab view lists this session's closed side chats, newest first.
-    ctx.AddSlot({
-        id: "closed",
-        at: "session.panel.new.list",
-        render: (view, props) => {
-            const session = props.sessionId;
-            const closed = session
-                ? list(session).filter((entry) => Layout.PanelState(entry.id, session) === "closed")
-                : [];
-            return closed.length ? panel.closed(I18n, closed.reverse(), (id) => reopen(session, id)) : null;
+            // Once the strip settles, so that a tab that only moved keeps its chat.
+            task.defer(() => {
+                if (entry && Layout.PanelState(entry.id, props.sessionId) === "closed") {
+                    discard(props.sessionId, entry);
+                }
+            });
         },
     });
 });

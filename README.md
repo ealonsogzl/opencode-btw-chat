@@ -1,7 +1,7 @@
 # BTW Chat for OpenCode
 
-[![Version](https://img.shields.io/badge/version-1.0.1-blue)](CHANGELOG.md)
-[![OpenCode Desktop](https://img.shields.io/badge/OpenCode%20Desktop-2.6.7-black)](https://opencode.ai)
+[![Version](https://img.shields.io/badge/version-2.0.0-blue)](CHANGELOG.md)
+[![OpenCode Desktop](https://img.shields.io/badge/OpenCode%20Desktop-2.7.0-black)](https://opencode.ai)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Turns OpenCode Desktop's one-shot `/btw` into a **side chat** that knows your session, answers follow-ups, and can hand messages to the main agent once you approve them.
@@ -17,14 +17,14 @@ Turns OpenCode Desktop's one-shot `/btw` into a **side chat** that knows your se
 - **Hand work over.** Say "tell it to use Parquet" and the chat drafts a message for the main agent. You see the exact text, and nothing is sent until you approve it.
 - **Stay current.** If the main session moves on, the chat gets the news with your next question.
 - **Read-only.** The chat can read files and search. Edits, shell commands and subagents are refused.
-- **Pick up later.** Chats survive a restart, and closed ones can be reopened.
+- **Temporary.** Closing a chat deletes its conversation from OpenCode's database. An open one survives a restart.
 
 The interface is available in English and Spanish and follows OpenCode's language.
 
 ## Requirements
 
 - Linux
-- OpenCode Desktop, stable channel. Tested with **2.6.7**; versions before 2.6 use a different plugin format and are not supported.
+- OpenCode Desktop, stable channel. Tested with **2.7.0**; versions before 2.6 use a different plugin format and are not supported.
 
 ## Installation
 
@@ -47,7 +47,7 @@ To update, run `git pull && ./install.sh`. To bring back the built-in `/btw`, ru
 | Send, or add a line | `Enter`, or `Shift+Enter` |
 | Message the main agent | Ask the chat to tell it something, then choose **Send to main** |
 | Correct work in progress | Say that it is urgent, so the message arrives at the agent's next step instead of when it finishes |
-| Reopen a closed chat | Open the side panel with no tabs and pick it under **Side chats** |
+| Delete the chat | Close its tab. This cannot be undone |
 
 ## How it works
 
@@ -62,6 +62,7 @@ Each chat is an archived fork of the session, marked with `metadata.btw.main`. T
 
 - **Forks, not child sessions.** Every reply of a child session is inserted into its parent and wakes it.
 - **Tools are refused, not hidden.** The fork keeps the main session's tool list, so it can reuse its prompt cache.
+- **Closing deletes.** The fork is deleted when its tab closes, or with its main session while OpenCode is open. If the server cannot be reached, the deletion is retried on the next connection.
 - **News is appended.** The history already sent stays unchanged, for the same reason.
 
 ### Permissions and safety
@@ -75,7 +76,7 @@ Each chat is an archived fork of the session, marked with `metadata.btw.main`. T
 - No attachments or model picker: the chat uses the main session's model.
 - The main conversation shows no visible notice when a handoff arrives.
 - The plugin relies on experimental OpenCode APIs, so an update may break it.
-- [anomalyco/opencode#69799](https://github.com/anomalyco/opencode/pull/69799) proposes similar side threads in OpenCode itself. If it ships, this plugin may no longer be needed.
+- OpenCode 2.7.0 includes side threads of its own, which are kept until you delete them. This plugin replaces them with temporary chats.
 
 ## Development
 

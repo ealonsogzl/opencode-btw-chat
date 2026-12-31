@@ -141,31 +141,3 @@ exports.render = function (view, I18n, chats, entry) {
         ]),
     ]);
 };
-
-exports.closed = function (I18n, entries, reopen) {
-    return ui.col({ key: "btw-closed", w: "full", gap: 4 }, [
-        ui.text(I18n.T("panel.closed"), { ...SMALL, key: "btw-closed-title" }),
-        ...entries.slice(0, 10).map((entry, i) =>
-            ui.row(
-                {
-                    key: `btw-closed-${i}`,
-                    role: "button",
-                    label: I18n.T("panel.reopen", { title: entry.title }),
-                    w: "full",
-                    h: 32,
-                    px: 8,
-                    gap: 8,
-                    align: "center",
-                    radius: 6,
-                    hover: "surface-hover",
-                    press: "surface-press",
-                    onPress: () => reopen(entry.id),
-                },
-                [
-                    ui.icon("comment", { size: 16, color: "icon-weak" }),
-                    ui.text(entry.title, { size: 13, lineHeight: 20, truncate: true, shrink: true, minW: 0 }),
-                ],
-            ),
-        ),
-    ]);
-};
