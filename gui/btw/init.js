@@ -26,7 +26,9 @@ module.exports = plugin.defineWindow((ctx) => {
     const index = Store.Value("open", []);
     // Closed chats whose deletion the server has not confirmed: [{ id, server }].
     const trash = Store.Value("trash", []);
-    const chats = chat.create(ctx, Server, (entry) => {
+    // This plugin's folder is <data>/plugin-data/btw.
+    const dataDir = ctx.GetService("App").PluginDataDir().replace(/[\\/]plugin-data[\\/].*$/, "");
+    const chats = chat.create(ctx, Server, dataDir, (entry) => {
         const item = index.Get().find((other) => other.id === entry.id);
         return Boolean(item) && item.owners.some((id) => Layout.PanelState(entry.id, id) === "visible");
     });

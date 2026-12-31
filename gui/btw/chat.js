@@ -6,8 +6,42 @@
 const SPARE = 6;
 const LIMIT_MAX = 200;
 
-// `visible(entry)` tells whether the user has that chat's tab on screen.
-exports.create = function (ctx, Server, visible) {
+const HALF_YEAR = 6 * 30.436875 * 24 * 3600 * 1000;
+const FASTER = /[-:](ultra-?fast|ultra-?speed|high-?speed|fast|priority|flex|standby)$/;
+
+// The models OpenCode's own picker lists: those the user switched on in Manage models and, of the ones never
+// switched, its defaults: free or undated ones, and the newest of each family from the last six months.
+function listed(models, choices) {
+    const key = (model) => `${model.providerID}:${model.id}`;
+    const all = new Set(models.map(key));
+    const speed = (model) => (model.experimental && model.experimental.speed) || model.speed;
+    const base = models.filter((model) => {
+        const fast = speed(model);
+        return !(fast && fast.base !== model.id && all.has(`${model.providerID}:${fast.base}`));
+    });
+    const usual = new Set();
+    const newest = new Map();
+    base.forEach((model) => {
+        const released = model.time && model.time.released;
+        const free = model.providerID === "opencode" && !(model.cost && model.cost.length && model.cost[0].input !== 0);
+        if (!released || free) {
+            usual.add(key(model));
+        }
+        if (!released || Math.abs(Date.now() - released) >= HALF_YEAR) {
+            return;
+        }
+        const tier = speed(model) ? speed(model).id : (FASTER.exec(model.id) || ["", ""])[1].replace("-", "");
+        const family = [model.providerID, model.family || "", free, tier].join("\n");
+        if (!newest.has(family) || released > newest.get(family).time.released) {
+            newest.set(family, model);
+        }
+    });
+    newest.forEach((model) => usual.add(key(model)));
+    return base.filter((model) => (key(model) in choices ? choices[key(model)] : usual.has(key(model))));
+}
+
+// `dir` is the desktop's data folder. `visible(entry)` tells whether the user has that chat's tab on screen.
+exports.create = function (ctx, Server, dir, visible) {
     const changed = ctx.CreateSignal();
     const states = Object.create(null);
 
@@ -52,12 +86,26 @@ exports.create = function (ctx, Server, visible) {
             if (!state.models.length) {
                 const directory = info.location && info.location.directory;
                 const res = await Server.RequestAsync("GET", "/api/model", undefined, { server, directory });
-                state.models = ((res.ok && res.json && res.json.data) || []).filter((model) => model.enabled !== false);
+                state.models = ((res.ok && res.json && res.json.data) || []).filter(
+                    (model) => model.enabled !== false && model.status !== "deprecated",
+                );
                 refresh(state);
             }
         } catch (error) {
             // The chat works without its picker; the next reconnection reads it again.
         }
+    }
+
+    // Read each time the menu opens, so it follows Manage models.
+    async function pickable(state) {
+        let choices = {};
+        try {
+            const res = await Server.RpcAsync("btw-chat", "choices", { dir }, { server: state.entry.server });
+            choices = (res.ok && res.json && res.json.output) || {};
+        } catch (error) {
+            // Without the server half's answer, the defaults.
+        }
+        return listed(state.models, choices);
     }
 
     async function setModel(state, model) {
@@ -230,6 +278,7 @@ exports.create = function (ctx, Server, visible) {
         submit,
         remove,
         setModel,
+        pickable,
         read: (state) => {
             state.unread = false;
             refresh(state);

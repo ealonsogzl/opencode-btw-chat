@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# usage: case.sh <name> <seconds> <events json>   fresh desktop profile and fresh main session
+# usage: case.sh <name> <seconds> <events json>   fresh desktop profile (unless KEEP=1) and fresh main session
 S="$(cd "$(dirname "$0")/.." && pwd)"; R=$S/.runs/gui; B=http://127.0.0.1:47268; C=(curl -s -u opencode:btw-test -H content-type:application/json)
-rm -rf "$R/rune"; mkdir -p "$R/rune"
+[ -n "$KEEP" ] || rm -rf "$R/rune"; mkdir -p "$R/rune"
 M=$("${C[@]}" $B/api/session -d "{\"location\":{\"directory\":\"$R/proj\"},\"title\":\"${TITLE:-Main session}\"}" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
 "${C[@]}" $B/api/session/$M/prompt -d "{\"text\":\"${FIRST:-hello MAIN1}\"}" >/dev/null; "${C[@]}" $B/api/experimental/session/$M/wait -d '{}' >/dev/null
 echo "$3" > $S/.runs/$1.json

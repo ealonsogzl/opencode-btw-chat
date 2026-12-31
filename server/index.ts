@@ -1,3 +1,6 @@
+import { copyFile, mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import { Plugin } from "@opencode/plugin"
 
 // Server half of the /btw side chat. The desktop half (plugins-override/btw) forks the main session
@@ -49,6 +52,45 @@ function describe(message: any): string {
     .join("\n")
 }
 
+async function query(file: string, sql: string): Promise<any> {
+  if (process.versions.bun) {
+    const { Database } = await import("bun:sqlite" as string)
+    const db = new Database(file)
+    try {
+      return db.query(sql).get()
+    } finally {
+      db.close()
+    }
+  }
+  const { DatabaseSync } = await import("node:sqlite" as string)
+  const db = new DatabaseSync(file)
+  try {
+    return db.prepare(sql).get()
+  } finally {
+    db.close()
+  }
+}
+
+// The models switched on or off in the desktop's Manage models, by "provider:model". The desktop has no API
+// for them and keeps its database locked, so this reads a private copy. Nothing when `dir` is on another
+// machine or the desktop stores them differently.
+async function choices(dir: string): Promise<Record<string, boolean>> {
+  const temp = await mkdtemp(path.join(tmpdir(), "btw-chat-"))
+  try {
+    const copy = path.join(temp, "opencode.sqlite")
+    await copyFile(path.join(dir, "opencode.sqlite"), copy)
+    await copyFile(path.join(dir, "opencode.sqlite-wal"), `${copy}-wal`).catch(() => {})
+    const row = await query(copy, "select value from state where name = 'opencode.global.dat' and key = 'model'")
+    const value = typeof row?.value === "string" ? row.value : new TextDecoder().decode(row?.value)
+    const user: any[] = JSON.parse(value).user ?? []
+    return Object.fromEntries(user.map((item) => [`${item.providerID}:${item.modelID}`, item.visibility === "show"]))
+  } catch {
+    return {}
+  } finally {
+    await rm(temp, { recursive: true, force: true })
+  }
+}
+
 export default Plugin.define({
   id: "btw-chat",
   async setup(ctx) {
@@ -57,6 +99,20 @@ export default Plugin.define({
       const main = info?.metadata?.btw?.main as string | undefined
       return main && main !== sessionID ? { main, info } : undefined
     }
+
+    await ctx.rpc.register(
+      {
+        id: "btw-chat",
+        methods: {
+          choices: {
+            input: { type: "object", properties: { dir: { type: "string" } }, required: ["dir"] },
+            output: { type: "object", additionalProperties: { type: "boolean" } },
+          },
+        },
+        events: {},
+      },
+      { choices: (input: any) => choices(input.dir) },
+    )
 
     await ctx.tool.transform((editor) => {
       editor.add({

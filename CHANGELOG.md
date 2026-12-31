@@ -2,6 +2,10 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## [2.1.1] - 2026-12-31
+
+- The model menu lists only the models shown in OpenCode's own picker, plus the one in use.
+
 ## [2.1.0] - 2026-12-31
 
 - Each side chat can switch its model and effort.
@@ -32,6 +36,7 @@ First release, tested with OpenCode Desktop 2.6.7.
 - English and Spanish interface.
 - Install script and automated server checks.
 
+[2.1.1]: https://github.com/ealonsogzl/opencode-btw-chat/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/ealonsogzl/opencode-btw-chat/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/ealonsogzl/opencode-btw-chat/compare/v1.0.1...v2.0.0
 [1.0.1]: https://github.com/ealonsogzl/opencode-btw-chat/compare/v1.0.0...v1.0.1

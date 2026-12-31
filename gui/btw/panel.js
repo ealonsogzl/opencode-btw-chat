@@ -113,7 +113,12 @@ function pickers(I18n, Menu, Models, chats, state) {
     };
     const chooseModel = async () => {
         const providers = new Map();
+        const shown = new Set(await chats.pickable(state));
         models.forEach((model, i) => {
+            // The one in use stays, even if hidden.
+            if (!shown.has(model) && !same(model, ref)) {
+                return;
+            }
             const item = { id: String(i), title: model.name || model.id, checked: same(model, ref) };
             providers.set(model.providerID, [...(providers.get(model.providerID) || []), item]);
         });

@@ -1,6 +1,6 @@
 # BTW Chat for OpenCode
 
-[![Version](https://img.shields.io/badge/version-2.1.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.1.1-blue)](CHANGELOG.md)
 [![OpenCode Desktop](https://img.shields.io/badge/OpenCode%20Desktop-2.7.0-black)](https://opencode.ai)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -77,7 +77,7 @@ Each chat is an archived fork of the session, marked with `metadata.btw.main`. T
 ## Limitations
 
 - No attachments.
-- The model menu lists every enabled model, including those hidden in OpenCode's own picker.
+- The model menu follows OpenCode's Manage models by reading a temporary copy of the desktop's local database. With a server on another machine, or if a future version stores it differently, it shows OpenCode's default selection instead.
 - The main conversation shows no visible notice when a handoff arrives.
 - The plugin relies on experimental OpenCode APIs, so an update may break it.
 - OpenCode 2.7.0 includes side threads of its own, which are kept until you delete them. This plugin replaces them with temporary chats.
